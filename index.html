@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>結果</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    background: #04050f; color: #eef1ff; overflow: hidden;
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+  }
+  .big { font-family: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif; font-weight: 900; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #stage { position: fixed; inset: 0; }
+  section {
+    position: absolute; inset: 0; padding: 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+  }
+  h1 { font-size: min(24vw, 20vh, 170px); line-height: 1.1; margin-bottom: 24px; text-shadow: 0 0 40px #5b7cff99; }
+  .item {
+    width: min(100%, 460px); padding: 13px 16px; margin-bottom: 10px;
+    font: inherit; font-size: 17px; font-weight: 700; line-height: 1.6; color: inherit;
+    background: #0c1230cc; border: 1px solid #7f97ff; border-radius: 10px; cursor: pointer;
+  }
+  .item span { display: block; }
+  .item .hint { margin-top: 2px; font-size: 14px; font-weight: 400; color: #ffd76a; }
+  .item:hover, .item:active { background: #1b2760; }
+  .item.open { background: #4a1023d9; border-color: #ff6b7d; box-shadow: 0 0 26px #ff2b3d40; }
+  .item.open:hover, .item.open:active { background: #701a34; }
+  button:focus-visible { outline: 3px solid #ffd76a; outline-offset: 3px; }
+  #suspenseText { font-size: clamp(32px, 10vw, 80px); line-height: 1.3; max-width: 100%; overflow-wrap: anywhere; }
+  #reveal {
+    padding: 22px 34px; font-size: clamp(26px, 8vw, 44px); line-height: 1.3; color: #1a1200;
+    background: #ffd76a; border: 0; border-radius: 14px; cursor: pointer; box-shadow: 0 0 45px #ffd76a77;
+  }
+  #reveal:hover, #reveal:active { background: #ffe9a8; }
+  #readyName { font-size: 19px; font-weight: 700; line-height: 1.6; margin-bottom: 28px; }
+  #resultName, #soonName { font-size: 16px; line-height: 1.6; margin-bottom: 20px; }
+  #verdict { color: #ff2b3d; line-height: 1.05; text-shadow: 0 0 50px #ff2b3d88, 0 5px 0 #6d0010; }
+  #verdict span { display: block; white-space: nowrap; font-size: min(29vw, 34vh, 300px); }
+  #verdict .marks { font-size: min(20vw, 20vh, 180px); }
+  #verdict.slam { animation: slam .24s cubic-bezier(.5, 0, 1, .6) both; }
+  @keyframes slam { from { transform: scale(5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #home { justify-content: safe center; overflow-y: auto; padding-bottom: 64px; }
+  #list { width: 100%; }
+  #after { display: block; width: min(86vw, 520px); height: min(24vw, 145px); margin-top: 14px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 22px; }
+  #soonText { font-size: clamp(40px, 13vw, 96px); line-height: 1.3; color: #ffd76a; }
+  .pill {
+    padding: 13px 24px; font: inherit; font-size: 15px; color: inherit;
+    background: #0c1230cc; border: 1px solid #7f97ff; border-radius: 999px; cursor: pointer;
+  }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  footer {
+    position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 0 16px; text-align: center; font-size: 12px; line-height: 1.5; text-wrap: balance; color: #a9b3dc; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="stage">
+  <section id="home">
+    <h1 class="big">結果</h1>
+    <div id="list"></div>
+  </section>
+  <section id="ready" hidden>
+    <p id="readyName"></p>
+    <button id="reveal" class="big" type="button">結果を見る</button>
+    <div class="btns"><button class="pill back" type="button">一覧に戻る</button></div>
+  </section>
+  <section id="suspense" hidden><p id="suspenseText" class="big"></p></section>
+  <section id="result" hidden>
+    <p id="resultName"></p>
+    <h2 id="verdict" class="big" role="alert"><span id="word"></span><span class="marks">！！！！</span></h2>
+    <canvas id="after" role="img"></canvas>
+    <div class="btns">
+      <button id="again" class="pill" type="button">もう一回見る</button>
+      <button class="pill back" type="button">一覧に戻る</button>
+    </div>
+  </section>
+  <section id="soon" hidden>
+    <p id="soonName"></p>
+    <p id="soonText" class="big">-準備中-</p>
+    <div class="btns"><button class="pill back" type="button">一覧に戻る</button></div>
+  </section>
+</div>
+<div id="flash"></div>
+<footer>個人が作ったネタページです。トヨタ自動車・デンソーとは関係ありません。</footer>
+
+<script>
+// ▼ 項目を増やすときは、ここに行を足すだけ
+const ITEMS = [
+  { name: "トヨタ自動車間接部門-選考結果", result: "不合格", after: "ドンマイ…" },
+  { name: "デンソー(期間工)の結果" },          // result がない項目は「-準備中-」になる
+  { name: "個別試験ー(前期)の結果" },
+  { name: "個別試験ー(後期)の結果" },
+];
+
+const $ = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- 星空 ---------- */
+const cv = $("sky"), cx = cv.getContext("2d");
+let W, H, stars = [], speed = 0.0006, target = 0.0006;
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  cx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener("resize", resize); resize();
+const colors = ["#ffffff", "#cfdcff", "#9fb8ff", "#ffe6b8"];
+for (let i = 0; i < 650; i++) stars.push({
+  x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() * .98 + .02,
+  c: colors[i % 4], p: Math.random() * 6.28
+});
+function nebula(x, y, r, color) {
+  const g = cx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color); g.addColorStop(1, "transparent");
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+}
+let last = performance.now();
+function draw(t) {
+  const dt = Math.min((t - last) / 16.7, 3); last = t;
+  speed += (target - speed) * Math.min(.05 * dt, 1);
+  cx.fillStyle = "#04050f"; cx.fillRect(0, 0, W, H);
+  const m = Math.max(W, H);
+  nebula(W * .15, H * .2, m * .55, "rgba(64,60,190,.34)");
+  nebula(W * .9, H * .75, m * .5, "rgba(150,40,120,.26)");
+  nebula(W * .6, H * .45, m * .35, "rgba(20,110,150,.18)");
+  cx.lineCap = "round";
+  for (const s of stars) {
+    s.z -= speed * dt;
+    if (s.z < .02) { s.z = 1; s.x = Math.random() * 2 - 1; s.y = Math.random() * 2 - 1; }
+    const k = m * .5, z2 = Math.min(s.z + speed * 5, 1.2);
+    const x = W / 2 + s.x / s.z * k, y = H / 2 + s.y / s.z * k;
+    if (x < -200 || x > W + 200 || y < -200 || y > H + 200) continue;
+    cx.globalAlpha = Math.min(1, 1.25 - s.z) * (.75 + .25 * Math.sin(t / 600 + s.p));
+    cx.strokeStyle = s.c; cx.lineWidth = Math.min(.7 + (1 - s.z) * 2, 3);
+    cx.beginPath();
+    cx.moveTo(x, y);
+    cx.lineTo(W / 2 + s.x / z2 * k + .1, H / 2 + s.y / z2 * k);
+    cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* ---------- 音 ---------- */
+let ac;
+function noise(sec) {
+  const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const n = ac.createBufferSource(); n.buffer = b; return n;
+}
+function roar(sec) { // ぶわおぉぉぉぉ
+  if (!ac) return;
+  const t = ac.currentTime, g = ac.createGain(), f = ac.createBiquadFilter();
+  f.type = "lowpass"; f.Q.value = 4;
+  f.frequency.setValueAtTime(90, t); f.frequency.exponentialRampToValueAtTime(2400, t + sec);
+  g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.4, t + sec);
+  g.gain.linearRampToValueAtTime(0, t + sec + .04);
+  const n = noise(sec + .1), o = ac.createOscillator();
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(38, t); o.frequency.exponentialRampToValueAtTime(170, t + sec);
+  n.connect(f); o.connect(f); f.connect(g).connect(ac.destination);
+  n.start(t); o.start(t); o.stop(t + sec + .1);
+}
+function bang() { // バンっ！
+  if (!ac) return;
+  const t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(32, t + .5);
+  g.gain.setValueAtTime(.8, t); g.gain.exponentialRampToValueAtTime(.001, t + 1.3);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.3);
+  const n = noise(.6), ng = ac.createGain();
+  ng.gain.setValueAtTime(.5, t); ng.gain.exponentialRampToValueAtTime(.001, t + .55);
+  n.connect(ng).connect(ac.destination); n.start(t);
+}
+
+function crackSound() { // ピシッ
+  if (!ac) return;
+  for (const d of [0, .06, .1, .19]) {
+    const t = ac.currentTime + d, n = noise(.08), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = "highpass"; f.frequency.value = 2200;
+    g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
+    n.connect(f).connect(g).connect(ac.destination); n.start(t);
+  }
+}
+
+/* ---------- ひび割れ文字 ---------- */
+// 1文字ずつ、ひびの中心から放射状の破片に分けて少しずらす
+function makeCracks(text) {
+  return [...text].map(ch => {
+    const n = ch === "…" ? 0 : 7, rays = [], start = Math.random() * 6.28;
+    for (let i = 0; i < n; i++) {
+      const a = start + (i + (Math.random() - .5) * .5) / n * 6.283, pts = [];
+      for (let k = 1; k <= 6; k++) {
+        const b = a + (Math.random() - .5) * .5 / Math.sqrt(k), d = k * .2;
+        pts.push([Math.cos(b) * d, Math.sin(b) * d]);
+      }
+      rays.push(pts);
+    }
+    const shards = rays.map((p, i) => {
+      const q = rays[(i + 1) % n], mx = p[2][0] + q[2][0], my = p[2][1] + q[2][1], l = Math.hypot(mx, my) || 1;
+      const m = .022 + Math.random() * .035;
+      return { p, q, dx: mx / l * m, dy: my / l * m, r: (Math.random() - .5) * .1 };
+    });
+    return { ch, shards, ox: (Math.random() - .5) * .25, oy: (Math.random() - .5) * .25 };
+  });
+}
+function drawCracked(chars, amount, alpha) {
+  const c = $("after"), d = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+  if (!w) return;
+  c.width = w * d; c.height = h * d;
+  const x = c.getContext("2d"), size = Math.min(w / (chars.length + .3), h * .78);
+  x.scale(d, d); x.globalAlpha = alpha;
+  x.font = "900 " + size + "px " + getComputedStyle($("word")).fontFamily;
+  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#dfe6ff";
+  chars.forEach((o, i) => {
+    const px = w / 2 + (i - (chars.length - 1) / 2) * size, py = h / 2;
+    if (!o.shards.length || !amount) { x.fillText(o.ch, px, py); return; }
+    const cx0 = px + o.ox * size, cy0 = py + o.oy * size;
+    for (const s of o.shards) {
+      x.save();
+      x.translate(cx0 + s.dx * size * amount, cy0 + s.dy * size * amount);
+      x.rotate(s.r * amount);
+      x.beginPath(); x.moveTo(0, 0);
+      for (const p of s.p) x.lineTo(p[0] * size, p[1] * size);
+      for (const p of [...s.q].reverse()) x.lineTo(p[0] * size, p[1] * size);
+      x.closePath(); x.clip();
+      x.fillText(o.ch, px - cx0, py - cy0);
+      x.restore();
+    }
+  });
+}
+
+/* ---------- 演出 ---------- */
+let run = 0; // 途中で別の画面に移ったら、前の演出を止める
+function goHome() { run++; target = .0006; show("home"); }
+document.querySelectorAll(".back").forEach(b => b.onclick = goHome);
+function open(item) {
+  if (item.result) {
+    $("readyName").textContent = "『" + item.name + "』";
+    $("reveal").onclick = () => play(item);
+    return show("ready");
+  }
+  $("soonName").textContent = "『" + item.name + "』"; show("soon");
+}
+async function tween(ms, id, fn) {
+  const t0 = performance.now();
+  for (let k = 0; k < 1 && id === run;) {
+    await new Promise(requestAnimationFrame);
+    k = Math.min((performance.now() - t0) / ms, 1); fn(k);
+  }
+}
+function show(id) { for (const s of ["home", "ready", "suspense", "result", "soon"]) $(s).hidden = s !== id; }
+function shake(el, power, ms) {
+  if (calm) return;
+  const f = [];
+  for (let i = 0; i < 14; i++) {
+    const p = power * (1 - i / 14);
+    f.push({ transform: `translate(${(Math.random() * 2 - 1) * p}px, ${(Math.random() * 2 - 1) * p}px)` });
+  }
+  f.push({ transform: "none" });
+  el.animate(f, { duration: ms });
+}
+async function play(item) {
+  const id = ++run;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    ac.resume();
+  } catch (e) {}
+  const txt = $("suspenseText");
+  txt.textContent = "合否は"; show("suspense");
+  await wait(700);
+  for (let i = 0; i < 12; i++) { txt.textContent += "ー"; await wait(130); }
+  await wait(300);
+
+  txt.textContent = "ぶわお";
+  roar(2.8);
+  if (!calm) target = .05;
+  txt.animate([{ transform: "scale(.7)" }, { transform: "scale(1.15)" }], { duration: 2800, fill: "forwards", easing: "ease-in" });
+  for (let i = 0; i < 14; i++) {
+    txt.textContent += "ぉ"; shake($("stage"), i * .9, 200); await wait(200);
+  }
+  txt.getAnimations().forEach(a => a.cancel());
+  txt.textContent = ""; target = speed = 0;   // 一瞬の静寂
+  await wait(550);
+
+  $("resultName").textContent = "『" + item.name + "』";
+  $("word").textContent = item.result;
+  const v = $("verdict");
+  $("after").hidden = !item.after; $("after").width = 1; $("after").removeAttribute("aria-label");
+  v.classList.remove("slam"); show("result");
+  if (!calm) { void v.offsetWidth; v.classList.add("slam"); await wait(220); }
+  bang();
+  if (!calm) $("flash").animate([{ opacity: .85 }, { opacity: 0 }], { duration: 450, easing: "ease-out" });
+  shake($("stage"), 30, 750);
+  target = .0006;
+  $("again").onclick = () => play(item);
+
+  if (!item.after) return;
+  await wait(1100); if (id !== run) return;
+  const chars = makeCracks(item.after);
+  $("after").setAttribute("aria-label", item.after);
+  if (calm) return drawCracked(chars, 1, 1);
+  await tween(500, id, k => drawCracked(chars, 0, k));
+  await wait(450); if (id !== run) return;
+  crackSound(); shake($("after"), 9, 300);
+  await tween(110, id, k => drawCracked(chars, k, 1));
+}
+
+for (const item of ITEMS) {
+  const b = document.createElement("button"), n = document.createElement("span"), h = document.createElement("span");
+  b.type = "button"; b.className = item.result ? "item open" : "item";
+  n.textContent = "『" + item.name + "』";
+  h.className = "hint"; h.textContent = item.result ? "タップして開く" : "-準備中-";
+  b.append(n, h); b.onclick = () => open(item);
+  $("list").append(b);
+}
+</script>
+</body>
+</html>
